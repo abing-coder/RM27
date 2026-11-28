@@ -1,0 +1,155 @@
+enemy_color: "red"
+# enemy_color: "blue"
+
+
+#####-----神经网络参数-----#####
+yolo_name: yolov5
+classify_model: assets/tiny_resnet.onnx
+yolo11_model_path: assets/yolo11.xml
+yolov8_model_path: assets/yolov8.xml
+yolov5_model_path: assets/yolov5.xml
+device: CPU
+min_confidence: 0.8
+use_traditional: true
+
+#输出分辨率为1440x1080
+#####-----ROI-----#####
+roi: 
+  x: 420
+  y: 50
+  width: 600
+  height: 600
+
+use_roi: false
+
+#####-----传统方法参数-----#####
+threshold: 150
+max_angle_error: 45 # degree
+min_lightbar_ratio: 1.5
+max_lightbar_ratio: 20       
+min_lightbar_length: 8
+min_armor_ratio: 1
+max_armor_ratio: 5
+max_side_ratio: 1.5
+max_rectangular_error: 25 # degree
+min_confidence: 0.8
+
+#####-----tracker参数-----#####
+min_detect_count: 5
+max_temp_lost_count: 15
+outpost_max_temp_lost_count: 75
+
+#####-----aimer参数-----#####
+yaw_offset: 0 # degree -2.5
+pitch_offset: -1 # degree 2
+comming_angle: 60 # degree
+leaving_angle: 20 # degree
+decision_speed: 8 # rad/s
+high_speed_delay_time: 0.030 # s
+low_speed_delay_time: 0.015 # s
+small_gyro_speed_thresh: 2.5 # rad/s，小陀螺判定阈值
+
+#####-----shooter参数-----#####
+first_tolerance: 2.7 # 近距离射击容差，degree,原始数据是3
+second_tolerance: 2 # 远距离射击容差，degree，原始数据是2
+small_gyro_fire_yaw_thresh: 6.0 # degree，小陀螺预测装甲板过枪线开火阈值
+fire_window_yaw_thresh_deg: 1.5   # degree，普通目标：预测装甲板进入枪线的 yaw 窗口
+fire_window_pitch_thresh_deg: 2.0 # degree，普通目标：预测装甲板进入枪线的 pitch 窗口
+fire_ready_consecutive_frames: 2  # 连续满足开火条件 N 帧才触发，抑制抖动/浪费弹药
+judge_distance: 2 #距离判断阈值
+auto_fire: true # 是否由自瞄控制射击
+use_gimbal_feedback: true # 用 USB IMU 的云台 yaw 判断枪口是否跟上
+
+# 本机用视频调试：camera_name: "video"；上车接工业相机时改回 "hikrobot"（或 "mindvision"），其余无需改动。
+# camera_name: "video"
+camera_name: "hikrobot"
+video_path: "assets/demo/demo.avi"   # 视频文件路径（相对运行目录或绝对路径）
+video_calibration_path: "configs/demo_video_calibration.yaml" # 仅 video 模式使用；换录像需配套更换
+video_fps: 10                       # 播放帧率，0 使用视频原帧率；不改变算法使用的录制时间
+video_loop: true                  # 播放到结尾是否从头循环
+# video_pose_path: "assets/demo/demo.txt" # 默认读取视频同名 txt；无文件时使用固定水平姿态
+exposure_ms: 2
+gain: 16
+vid_pid: "2bdf:0001"
+
+# 云台 +X(枪口)=IMU -Y，+Y(左)=IMU +Z，+Z(上)=IMU -X
+#  0  0  -1
+# -1  0   0
+#  0  1   0
+R_gimbal2imubody: [0, 0, -1, -1, 0, 0, 0, 1, 0]
+
+# 重投影误差: 0.2697px
+camera_matrix: [2334.3100677892139, 0, 722.62133349286796, 0, 2335.8999103578203, 534.62083305548731, 0, 0, 1]
+distort_coeffs: [-0.080008805450534709, 0.085675034453367591, 0.0027903039462225331, -0.0007315334877910064, 0]
+
+# 相机同理想情况的偏角: yaw0.46 pitch0.61 roll-1.53 degree
+R_camera2gimbal: [0.0039766068118225473, 0.043148478876036463, 0.99906075659538762, -0.99938384196548558, 0.035012233655760783, 0.0024657479067457873, -0.034872955374750991, -0.99845498259316556, 0.043261122480952707]
+t_camera2gimbal: [0.15386088922062299, -0.043685431736964757, 0.017126923246337338]
+
+
+# 枪口发射点在云台坐标系中的位置，单位米，顺序为前、左、上。
+# 必须相对手眼标定采用的云台原点测量；零表示暂按发射点与云台原点重合。
+# 枪口参考轴向与云台一致，方向残差仍使用原版 yaw_offset、pitch_offset 校正。
+# t_barrel2gimbal: [0.1, 0.1, 0.008]
+t_barrel2gimbal: [0.119887, 0.000296, 0.005191]
+
+#####-----自瞄输出模式-----#####
+aim_mode: "absolute"     # "delta" = yaw 用预测像点差值，pitch 用 detector 裸测量点做弹道；"absolute" = 世界系预测+弹道，再减去 IMU 当前云台角
+# 两种模式下发给电控的都是差值（度）：yaw 右转为正，pitch 抬头为正，没有目标时为 0。
+# 实机姿态来自 USB DM-IMU；视频使用配套 txt 姿态，无配套文件时固定云台水平。
+dm_imu_port: "/dev/ttyACM0"
+
+#####-----cboard参数-----#####
+can_disabled: false   # 无 CAN 时 true；接上达妙后改为 false
+can_send_only: true    # 仅上位机发送给电控，不等待四元数/弹速等反馈（单向通信）
+can_send_hz: 200.0     # CAN 发送频率（Hz），0 或缺失=按图像帧率发送
+quaternion_canid: 0x100
+bullet_speed: 20           
+bullet_speed_canid: 0x101
+send_canid: 0x520
+# "damiao" = 达妙 SDK 直连 DM-USB2FDCAN，无需 slcand；否则填 SocketCAN 接口名如 can0/slcan0
+can_interface: "damiao:1"
+
+#####-----gimbal参数-----#####
+com_port: "/dev/gimbal"
+
+#####-----planner-----#####
+fire_thresh: 0.003
+
+max_yaw_acc: 50
+Q_yaw: [9e6, 0]
+R_yaw: [1]
+
+max_pitch_acc: 100
+Q_pitch: [9e6,0]
+R_pitch: [1]
+
+#####-----buff_detector参数-----####
+detect:
+  contrast: 1
+  brightness: 
+    blue: -120
+    red: -100
+  brightness_threshold:
+    blue: 120
+    red: 40
+  morphology_size:
+    blue: 3
+    red: 3
+  dilate_size: 2
+  # canny_low_threshold: 100
+  # canny_high_threshold: 180
+  # approx_epsilon: 1.0
+  R_contours_min_area: 200
+  R_contours_max_area: 600
+  fanblades_head_contours_min_area: 3000
+  fanblades_head_contours_max_area: 8000
+  fanblades_body_contours_min_area: 1000
+  fanblades_body_contours_max_area: 4000
+  standard_fanblade_path: ./assets/standard_fanblade.jpg
+
+#####-----buff_aimer参数-----#####
+aim_time: 0.150         # s
+wait_time: 0.300        # s
+command_fire_gap: 0.080 # s
+predict_time: 0.150     # s
